@@ -394,7 +394,12 @@ const COLORS = [
                   <b class="text-lg tabular-nums">{{ given()! - payable() | number: '1.0-0' }} ₫</b>
                 </div>
               }
-              @if (given() !== null && given()! < payable()) {
+              @if (given() === null && payable() > 0) {
+                <div class="mt-2 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-700">
+                  <i class="pi pi-info-circle text-amber-500"></i>
+                  <span>Nhập số tiền khách đưa để thanh toán.</span>
+                </div>
+              } @else if (given()! < payable()) {
                 <div class="mt-2 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                   <i class="pi pi-exclamation-circle text-red-500"></i>
                   <span>Khách đưa chưa đủ.</span>
@@ -612,8 +617,11 @@ export class Sales {
 
   readonly canPay = computed(() => {
     if (this.lines().length === 0 || this.busy()) return false;
+    if (this.method() !== 'Tiền mặt') return true;
+    // Tiền mặt: bắt buộc nhập số tiền khách đưa và phải đủ (trừ khi đơn 0 đồng)
+    const p = this.payable();
     const g = this.given();
-    return this.method() !== 'Tiền mặt' || g === null || g >= this.payable();
+    return p <= 0 || (g !== null && g >= p);
   });
 
   readonly qrUrl = computed(() => {
@@ -817,6 +825,7 @@ export class Sales {
   // ---------- Thanh toán ----------
 
   pay() {
+    if (!this.canPay()) return;
     const lines = this.lines().map((l) => ({ name: l.product.TenSanPham, qty: l.qty }));
     const method = this.method();
     this.busy.set(true);

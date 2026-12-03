@@ -60,7 +60,7 @@ export class PurchaseService {
         return this.http.post(`${this.url}/${id}/huy`, {}).pipe(tap(() => this.notice.refresh()));
     }
 
-    receive(id: string, items: { MaChiTietPhieuNhap: number; HanSuDung: string | null }[]) {
+    receive(id: string, items: { MaChiTietPhieuNhap: number; SoLuongNhan: number; HanSuDung: string | null }[]) {
         return this.http
             .put(`${this.url}/${id}/nhan-hang`, { ChiTiet: items })
             .pipe(tap(() => this.notice.refresh()));

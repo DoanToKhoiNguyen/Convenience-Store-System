@@ -1,12 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { TableModule } from 'primeng/table';
 import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { ConfirmService } from '../../core/ui/confirm.service';
 import { plainEnter } from '../../core/ui/enter';
@@ -20,7 +22,19 @@ const normalize = (s: string) =>
 
 @Component({
   selector: 'app-supplier-list',
-  imports: [ReactiveFormsModule, RouterLink, TableModule, ButtonModule, DialogModule, InputTextModule, TagModule, TooltipModule],
+  imports: [
+    ReactiveFormsModule,
+    FormsModule,
+    RouterLink,
+    TableModule,
+    ButtonModule,
+    CheckboxModule,
+    DialogModule,
+    InputTextModule,
+    SelectModule,
+    TagModule,
+    TooltipModule,
+  ],
   template: `
     <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div class="flex items-start gap-3">
@@ -68,48 +82,34 @@ const normalize = (s: string) =>
       </div>
     }
 
-    @if (catChips().length > 0) {
-      <div class="mb-4 flex flex-wrap items-center gap-2">
-        <span class="mr-0.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          <i class="pi pi-filter text-[11px]"></i>
-          Lọc danh mục
-        </span>
-        <button
-          type="button"
-          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition"
-          [class]="categoryFilter() === null
-            ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm shadow-indigo-500/10'
-            : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:bg-indigo-50/40'"
-          (click)="categoryFilter.set(null)"
-        >
-          Tất cả
-          <span
-            class="rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none"
-            [class]="categoryFilter() === null ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'"
-          >
-            {{ suppliers().length }}
-          </span>
-        </button>
-        @for (c of catChips(); track c.MaDanhMuc) {
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition"
-            [class]="categoryFilter() === c.MaDanhMuc
-              ? 'border-indigo-500 bg-indigo-50 text-indigo-700 shadow-sm shadow-indigo-500/10'
-              : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:bg-indigo-50/40'"
-            (click)="toggleCategory(c.MaDanhMuc)"
-          >
-            {{ c.TenDanhMuc }}
-            <span
-              class="rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none"
-              [class]="categoryFilter() === c.MaDanhMuc ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-500'"
-            >
-              {{ c.count }}
-            </span>
-          </button>
-        }
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+      <span class="mr-0.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <i class="pi pi-filter text-[11px]"></i>
+        Lọc
+      </span>
+      <div class="w-full sm:w-64">
+        <p-select
+          [options]="categoryOptions()"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="categoryFilter()"
+          (ngModelChange)="onCategoryFilter($event)"
+          placeholder="Tất cả danh mục"
+          styleClass="w-full"
+        />
       </div>
-    }
+      <div class="w-full sm:w-56">
+        <p-select
+          [options]="statusOptions"
+          optionLabel="label"
+          optionValue="value"
+          [ngModel]="statusFilter()"
+          (ngModelChange)="statusFilter.set($event)"
+          placeholder="Trạng thái"
+          styleClass="w-full"
+        />
+      </div>
+    </div>
 
     <div class="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5">
@@ -118,14 +118,14 @@ const normalize = (s: string) =>
           Danh sách nhà cung cấp
           <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ filtered().length }}</span>
         </div>
-        @if (categoryFilter() !== null) {
+        @if (hasFilter()) {
           <button
             type="button"
             class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
-            (click)="categoryFilter.set(null)"
+            (click)="clearFilters()"
           >
             <i class="pi pi-times text-[10px]"></i>
-            Bỏ lọc danh mục
+            Bỏ bộ lọc
           </button>
         }
       </div>
@@ -423,21 +423,61 @@ const normalize = (s: string) =>
             <span class="rounded-full bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700">
               Đang cung cấp: {{ productDangCungCap() }}
             </span>
+            <span class="rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-700">
+              Ngừng cung cấp: {{ productNgungCungCap() }}
+            </span>
             <span class="rounded-full bg-slate-100 px-2.5 py-1 font-medium text-slate-600">
               Chỉ có trong lịch sử nhập: {{ productChiLichSu() }}
             </span>
           </div>
         </div>
 
-        <div class="w-full sm:w-80">
-          <input
-            pInputText
-            type="text"
-            placeholder="Tìm sản phẩm..."
-            class="w-full"
-            [value]="productKeyword()"
-            (input)="productKeyword.set($any($event.target).value)"
-          />
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="w-full sm:w-80">
+            <input
+              pInputText
+              type="text"
+              placeholder="Tìm sản phẩm..."
+              class="w-full"
+              [value]="productKeyword()"
+              (input)="productKeyword.set($any($event.target).value)"
+            />
+          </div>
+
+          @if (selectedProductIds().length > 0) {
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-slate-600">
+                Đã chọn {{ selectedProductIds().length }}
+              </span>
+              <p-button
+                label="Ngừng hợp tác"
+                icon="pi pi-ban"
+                size="small"
+                severity="danger"
+                [outlined]="true"
+                [loading]="productBusy()"
+                [disabled]="!hasSelectedActive() || productBusy()"
+                (onClick)="ngungHopTacChon()"
+              />
+              <p-button
+                label="Hợp tác lại"
+                icon="pi pi-replay"
+                size="small"
+                severity="success"
+                [outlined]="true"
+                [loading]="productBusy()"
+                [disabled]="!hasSelectedStopped() || productBusy()"
+                (onClick)="hopTacLaiChon()"
+              />
+              <p-button
+                label="Bỏ chọn"
+                size="small"
+                [text]="true"
+                [disabled]="productBusy()"
+                (onClick)="clearProductSelection()"
+              />
+            </div>
+          }
         </div>
 
         @if (productError()) {
@@ -451,6 +491,17 @@ const normalize = (s: string) =>
           <table class="w-full min-w-[36rem] text-sm">
             <thead class="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
+                <th class="w-10 px-3 py-2.5 text-left font-semibold">
+                  <p-checkbox
+                    [binary]="true"
+                    [ngModel]="allProductsSelected()"
+                    [indeterminate]="someProductsSelected() && !allProductsSelected()"
+                    [disabled]="selectableProducts().length === 0 || productBusy()"
+                    [ngModelOptions]="{ standalone: true }"
+                    (ngModelChange)="toggleSelectAll($event)"
+                    ariaLabel="Chọn tất cả sản phẩm"
+                  />
+                </th>
                 <th class="px-4 py-2.5 text-left font-semibold">Sản phẩm</th>
                 <th class="px-4 py-2.5 text-left font-semibold">Quan hệ</th>
                 <th class="px-4 py-2.5 text-right font-semibold">Tổng đã nhập</th>
@@ -460,7 +511,7 @@ const normalize = (s: string) =>
             <tbody class="divide-y divide-slate-100">
               @if (productLoading()) {
                 <tr>
-                  <td colspan="4" class="px-4 py-10">
+                  <td colspan="5" class="px-4 py-10">
                     <div class="flex flex-col items-center gap-2 text-slate-400">
                       <i class="pi pi-spin pi-spinner text-2xl text-indigo-500"></i>
                       <span class="text-sm">Đang tải...</span>
@@ -470,6 +521,18 @@ const normalize = (s: string) =>
               } @else {
                 @for (p of productFiltered(); track p.MaSanPham) {
                   <tr class="transition-colors hover:bg-indigo-50/40">
+                    <td class="px-3 py-2.5">
+                      @if (p.thuoc_ncc) {
+                        <p-checkbox
+                          [binary]="true"
+                          [ngModel]="isProductSelected(p.MaSanPham)"
+                          [ngModelOptions]="{ standalone: true }"
+                          [disabled]="productBusy()"
+                          (ngModelChange)="toggleProductSelected(p.MaSanPham, $event)"
+                          [ariaLabel]="'Chọn ' + p.TenSanPham"
+                        />
+                      }
+                    </td>
                     <td class="px-4 py-2.5">
                       <div class="flex items-center gap-2.5">
                         @if (p.hinh_anh_url) {
@@ -492,17 +555,14 @@ const normalize = (s: string) =>
                       </div>
                     </td>
                     <td class="px-4 py-2.5">
-                      <p-tag
-                        [value]="p.dang_cung_cap ? 'Đang cung cấp' : 'Chỉ trong lịch sử'"
-                        [severity]="p.dang_cung_cap ? 'success' : 'secondary'"
-                      />
+                      <p-tag [value]="relationLabel(p)" [severity]="relationSeverity(p)" />
                     </td>
                     <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ p.tong_so_luong }}</td>
                     <td class="px-4 py-2.5 text-right tabular-nums text-slate-700">{{ p.so_phieu }}</td>
                   </tr>
                 } @empty {
                   <tr>
-                    <td colspan="4" class="px-4 py-10">
+                    <td colspan="5" class="px-4 py-10">
                       <div class="flex flex-col items-center gap-2 text-slate-400">
                         <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
                           <i class="pi pi-inbox text-xl"></i>
@@ -543,6 +603,12 @@ export class SupplierList {
   readonly categories = signal<Category[]>([]);
   readonly keyword = signal('');
   readonly categoryFilter = signal<number | null>(null);
+  readonly statusFilter = signal<'all' | 'active' | 'hidden'>('all');
+  readonly statusOptions: { label: string; value: 'all' | 'active' | 'hidden' }[] = [
+    { label: 'Tất cả trạng thái', value: 'all' },
+    { label: 'Đang hợp tác', value: 'active' },
+    { label: 'Ngừng hợp tác', value: 'hidden' },
+  ];
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
@@ -553,22 +619,44 @@ export class SupplierList {
   readonly formError = signal<string | null>(null);
   readonly picked = signal<number[]>([]);
 
-  // Dialog "Sản phẩm đã cung cấp" (chỉ đọc)
+  // Dialog "Sản phẩm đã cung cấp" (chỉ đọc + bật/tắt hợp tác từng sản phẩm)
   readonly productOpen = signal(false);
   readonly productOf = signal<SupplierItem | null>(null);
   readonly products = signal<SupplierProduct[]>([]);
   readonly productLoading = signal(false);
+  readonly productBusy = signal(false);
   readonly productError = signal<string | null>(null);
   readonly productKeyword = signal('');
+  readonly selectedProductIds = signal<number[]>([]);
 
   readonly productFiltered = computed(() => {
     const k = normalize(this.productKeyword().trim());
     return k ? this.products().filter((p) => normalize(p.TenSanPham).includes(k)) : this.products();
   });
-  readonly productDangCungCap = computed(() => this.products().filter((p) => p.dang_cung_cap).length);
-  readonly productChiLichSu = computed(
-    () => this.products().filter((p) => !p.dang_cung_cap && p.so_phieu > 0).length,
+  readonly productDangCungCap = computed(
+    () => this.products().filter((p) => p.thuoc_ncc && p.dang_cung_cap).length,
   );
+  readonly productNgungCungCap = computed(
+    () => this.products().filter((p) => p.thuoc_ncc && !p.dang_cung_cap).length,
+  );
+  readonly productChiLichSu = computed(
+    () => this.products().filter((p) => !p.thuoc_ncc && p.so_phieu > 0).length,
+  );
+
+  readonly selectableProducts = computed(() => this.productFiltered().filter((p) => p.thuoc_ncc));
+  readonly allProductsSelected = computed(() => {
+    const list = this.selectableProducts();
+    return list.length > 0 && list.every((p) => this.selectedProductIds().includes(p.MaSanPham));
+  });
+  readonly someProductsSelected = computed(() =>
+    this.selectableProducts().some((p) => this.selectedProductIds().includes(p.MaSanPham)),
+  );
+  readonly selectedProductList = computed(() => {
+    const ids = new Set(this.selectedProductIds());
+    return this.products().filter((p) => ids.has(p.MaSanPham) && p.thuoc_ncc);
+  });
+  readonly hasSelectedActive = computed(() => this.selectedProductList().some((p) => p.dang_cung_cap));
+  readonly hasSelectedStopped = computed(() => this.selectedProductList().some((p) => !p.dang_cung_cap));
 
   // Số NCC theo từng danh mục (chỉ đếm NCC đang có trong danh sách)
   readonly catCounts = computed(() => {
@@ -592,11 +680,23 @@ export class SupplierList {
       .filter((c) => c.count > 0),
   );
 
+  readonly categoryOptions = computed<{ label: string; value: number | null }[]>(() => [
+    { label: 'Tất cả danh mục', value: null },
+    ...this.catChips().map((c) => ({ label: `${c.TenDanhMuc} (${c.count})`, value: c.MaDanhMuc })),
+  ]);
+
+  readonly hasFilter = computed(
+    () => this.keyword().trim() !== '' || this.categoryFilter() !== null || this.statusFilter() !== 'all',
+  );
+
   readonly filtered = computed(() => {
     const k = normalize(this.keyword().trim());
     const cat = this.categoryFilter();
+    const status = this.statusFilter();
 
     return this.suppliers().filter((s) => {
+      if (status === 'active' && this.isHidden(s)) return false;
+      if (status === 'hidden' && !this.isHidden(s)) return false;
       if (cat !== null && !(s.danh_muc ?? []).some((c) => c.MaDanhMuc === cat)) return false;
       if (!k) return true;
       return normalize(
@@ -637,8 +737,14 @@ export class SupplierList {
     return Number(s.TrangThai ?? 1) === 0;
   }
 
-  toggleCategory(id: number) {
-    this.categoryFilter.update((v) => (v === id ? null : id));
+  onCategoryFilter(id: number | null) {
+    this.categoryFilter.set(id ?? null);
+  }
+
+  clearFilters() {
+    this.keyword.set('');
+    this.categoryFilter.set(null);
+    this.statusFilter.set('all');
   }
 
   isPicked(id: number) {
@@ -674,9 +780,16 @@ export class SupplierList {
     this.productOpen.set(true);
     this.productKeyword.set('');
     this.productError.set(null);
+    this.selectedProductIds.set([]);
     this.products.set([]);
-    this.productLoading.set(true);
+    this.loadProducts();
+  }
 
+  private loadProducts() {
+    const s = this.productOf();
+    if (!s) return;
+
+    this.productLoading.set(true);
     this.service.products(s.MaNhaCungCap).subscribe({
       next: (data) => {
         this.products.set(data);
@@ -685,6 +798,87 @@ export class SupplierList {
       error: (e: HttpErrorResponse) => {
         this.productLoading.set(false);
         this.productError.set(e.error?.message ?? 'Không tải được sản phẩm của nhà cung cấp.');
+      },
+    });
+  }
+
+  relationLabel(p: SupplierProduct): string {
+    if (!p.thuoc_ncc) return 'Chỉ trong lịch sử';
+    return p.dang_cung_cap ? 'Đang cung cấp' : 'Ngừng cung cấp';
+  }
+
+  relationSeverity(p: SupplierProduct): 'success' | 'warn' | 'secondary' {
+    if (!p.thuoc_ncc) return 'secondary';
+    return p.dang_cung_cap ? 'success' : 'warn';
+  }
+
+  isProductSelected(id: number) {
+    return this.selectedProductIds().includes(id);
+  }
+
+  toggleProductSelected(id: number, checked: boolean) {
+    this.selectedProductIds.update((s) =>
+      checked ? (s.includes(id) ? s : [...s, id]) : s.filter((x) => x !== id),
+    );
+  }
+
+  toggleSelectAll(checked: boolean) {
+    const ids = this.selectableProducts().map((p) => p.MaSanPham);
+    if (!checked) {
+      this.selectedProductIds.update((s) => s.filter((id) => !ids.includes(id)));
+      return;
+    }
+    this.selectedProductIds.update((s) => [...new Set([...s, ...ids])]);
+  }
+
+  clearProductSelection() {
+    this.selectedProductIds.set([]);
+  }
+
+  async ngungHopTacChon() {
+    const ids = this.selectedProductList()
+      .filter((p) => p.dang_cung_cap)
+      .map((p) => p.MaSanPham);
+    if (ids.length === 0) return;
+
+    const ok = await this.confirmDialog.ask({
+      title: 'Ngừng hợp tác sản phẩm',
+      message:
+        `${ids.length} sản phẩm sẽ không thể nhập hàng nữa. ` +
+        'Sản phẩm vẫn được bán bình thường cho đến khi hợp tác lại.',
+      confirmLabel: 'Ngừng hợp tác',
+      tone: 'danger',
+    });
+    if (!ok) return;
+
+    this.updateCooperation(ids, false);
+  }
+
+  hopTacLaiChon() {
+    const ids = this.selectedProductList()
+      .filter((p) => !p.dang_cung_cap)
+      .map((p) => p.MaSanPham);
+    if (ids.length === 0) return;
+
+    this.updateCooperation(ids, true);
+  }
+
+  private updateCooperation(ids: number[], dangCungCap: boolean) {
+    const s = this.productOf();
+    if (!s) return;
+
+    this.productBusy.set(true);
+    this.productError.set(null);
+    this.service.setProductCooperation(s.MaNhaCungCap, ids, dangCungCap).subscribe({
+      next: (res) => {
+        this.productBusy.set(false);
+        this.selectedProductIds.set([]);
+        this.notify(res.message);
+        this.loadProducts();
+      },
+      error: (e: HttpErrorResponse) => {
+        this.productBusy.set(false);
+        this.productError.set(this.errorText(e));
       },
     });
   }

@@ -10,6 +10,7 @@ use App\Models\NhaCungCap;
 use App\Models\CapNhatTonKho;
 use App\Domains\LoHang\Services\LoHangService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -55,8 +56,23 @@ class PhieuNhapController extends Controller
                     throw new \Exception("Sản phẩm '{$sanPham->TenSanPham}' không thuộc nhà cung cấp này.");
                 }
 
+                if ($sanPham->DangCungCap === false) {
+                    throw new \DomainException("Sản phẩm '{$sanPham->TenSanPham}' đã ngừng hợp tác với nhà cung cấp, không thể nhập hàng.");
+                }
+
                 $soLuong = $item['SoLuong'];
                 $donGiaNhap = $sanPham->DonGiaNhap; // 👈 Tự động lấy giá nhập chuẩn từ bảng sản phẩm
+
+                // Không cho nhập vượt mức tồn tối đa còn lại của sản phẩm
+                $toiDa = (int) ($sanPham->TonKhoToiDa ?? 0);
+                if ($toiDa > 0) {
+                    $toiDaConLai = $toiDa - (int) $sanPham->SoLuongHienTai;
+                    if ($soLuong > $toiDaConLai) {
+                        throw new \DomainException(
+                            "Sản phẩm '{$sanPham->TenSanPham}': số lượng nhập vượt mức tồn tối đa (còn được nhập tối đa {$toiDaConLai})."
+                        );
+                    }
+                }
                 
                 // Backend tự tính: Tổng giá dòng = Số lượng * Đơn giá nhập
                 $tongGiaDung = $soLuong * $donGiaNhap; 
@@ -100,6 +116,13 @@ class PhieuNhapController extends Controller
                 'data'    => $phieuNhap->load('chiTietPhieuNhap')
             ], 201);
 
+        } catch (\DomainException $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
         } catch (\Exception $e) {
             DB::rollBack();
             
@@ -264,7 +287,7 @@ class PhieuNhapController extends Controller
                     'nguoiDuyet:MaTaiKhoan,HoTen',
                     'nguoiNhan:MaTaiKhoan,HoTen',
                     'chiTietPhieuNhap.loHang',
-                    'chiTietPhieuNhap.sanPham:MaSanPham,TenSanPham,HinhAnh',
+                    'chiTietPhieuNhap.sanPham:MaSanPham,TenSanPham,HinhAnh,CanhBaoHSD',
                 ])
                 ->orderBy('created_at', 'desc');
 
@@ -306,8 +329,12 @@ class PhieuNhapController extends Controller
         $validated = $request->validate([
             'ChiTiet'                      => 'required|array|min:1',
             'ChiTiet.*.MaChiTietPhieuNhap' => 'required|integer',
+            'ChiTiet.*.SoLuongNhan'        => 'required|integer|min:1',
             'ChiTiet.*.HanSuDung'          => 'nullable|date_format:Y-m-d|after_or_equal:today',
         ], [
+            'ChiTiet.*.SoLuongNhan.required' => 'Thiếu số lượng nhận hàng.',
+            'ChiTiet.*.SoLuongNhan.integer'  => 'Số lượng nhận hàng không hợp lệ.',
+            'ChiTiet.*.SoLuongNhan.min'      => 'Số lượng nhận hàng phải ít nhất là 1.',
             'ChiTiet.*.HanSuDung.after_or_equal' => 'Hạn sử dụng không được trước ngày hôm nay (hàng đã hết hạn không thể nhập kho).',
             'ChiTiet.*.HanSuDung.date_format'    => 'Hạn sử dụng không hợp lệ.',
         ]);
@@ -316,9 +343,12 @@ class PhieuNhapController extends Controller
         $han = collect($validated['ChiTiet'])->mapWithKeys(
             fn ($c) => [(int) $c['MaChiTietPhieuNhap'] => $c['HanSuDung'] ?? null]
         );
+        $nhan = collect($validated['ChiTiet'])->mapWithKeys(
+            fn ($c) => [(int) $c['MaChiTietPhieuNhap'] => (int) $c['SoLuongNhan']]
+        );
 
         try {
-            $phieu = DB::transaction(function () use ($id, $han, $loHang, $maTaiKhoan) {
+            $phieu = DB::transaction(function () use ($id, $han, $nhan, $loHang, $maTaiKhoan) {
                 $phieuNhap = PhieuNhap::with('chiTietPhieuNhap')->where('MaPhieuNhap', $id)->lockForUpdate()->first();
                 if (!$phieuNhap) {
                     throw new \DomainException('Không tìm thấy phiếu nhập.', 404);
@@ -340,11 +370,55 @@ class PhieuNhapController extends Controller
                     }
                 }
 
-                // Mỗi dòng nhận hàng tạo một lô riêng
+                // Chỉ được giảm số lượng so với số đặt, không được tăng hoặc nhận 0
+                foreach ($phieuNhap->chiTietPhieuNhap as $ct) {
+                    $soNhan = $nhan->get((int) $ct->MaChiTietPhieuNhap);
+                    if ($soNhan === null) {
+                        throw new \DomainException("Thiếu số lượng nhận cho dòng chi tiết #{$ct->MaChiTietPhieuNhap}.", 422);
+                    }
+                    if ($soNhan < 1 || $soNhan > (int) $ct->SoLuong) {
+                        throw new \DomainException(
+                            "Sản phẩm '{$ct->TenSanPham}': số lượng nhận phải từ 1 đến {$ct->SoLuong}.",
+                            422
+                        );
+                    }
+                }
+
+                // Hạn sử dụng phải còn NHIỀU HƠN số ngày cảnh báo của sản phẩm
+                $nguong = SanPham::whereIn('MaSanPham', $phieuNhap->chiTietPhieuNhap->pluck('MaSanPham')->unique())
+                    ->pluck('CanhBaoHSD', 'MaSanPham')
+                    ->mapWithKeys(fn ($v, $k) => [(string) $k => (int) $v]);
+
+                foreach ($phieuNhap->chiTietPhieuNhap as $ct) {
+                    $hanSD = $han->get((int) $ct->MaChiTietPhieuNhap);
+                    $soNgayCanhBao = (int) ($nguong[(string) $ct->MaSanPham] ?? 0);
+                    if ($hanSD === null || $soNgayCanhBao <= 0) {
+                        continue;
+                    }
+                    $conLai = (int) round(now()->startOfDay()->diffInDays(Carbon::parse($hanSD)->startOfDay()));
+                    if ($conLai <= $soNgayCanhBao) {
+                        throw new \DomainException(
+                            "Sản phẩm '{$ct->TenSanPham}': hạn sử dụng chỉ còn {$conLai} ngày, phải nhiều hơn {$soNgayCanhBao} ngày cảnh báo.",
+                            422
+                        );
+                    }
+                }
+
+                // Mỗi dòng nhận hàng tạo một lô riêng theo số lượng thực nhận
+                $tongMoi = 0;
                 foreach ($phieuNhap->chiTietPhieuNhap->sortBy('MaSanPham') as $ct) {
+                    $soNhan = $nhan->get((int) $ct->MaChiTietPhieuNhap);
+
+                    // Giữ lại số đặt gốc để đối chiếu, ghi đè số lượng bằng số thực nhận
+                    $ct->SoLuongDat = (int) $ct->SoLuong;
+                    $ct->SoLuong = $soNhan;
+                    $ct->TongGia = $soNhan * (float) $ct->DonGia;
+                    $ct->save();
+                    $tongMoi += (float) $ct->TongGia;
+
                     $loHang->nhapLo(
                         (int) $ct->MaSanPham,
-                        (int) $ct->SoLuong,
+                        $soNhan,
                         $han->get((int) $ct->MaChiTietPhieuNhap),
                         "Nhận hàng - phiếu nhập {$phieuNhap->MaPhieuNhap}",
                         $maTaiKhoan,
@@ -352,6 +426,9 @@ class PhieuNhapController extends Controller
                         (int) $ct->MaChiTietPhieuNhap
                     );
                 }
+
+                // Tổng giá trị phiếu theo số thực nhận
+                $phieuNhap->TongGiaTri = round($tongMoi, 2);
 
                 // Giữ nguyên người lập và ngày lập của phiếu
                 $phieuNhap->TrangThai = 4;

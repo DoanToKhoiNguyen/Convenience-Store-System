@@ -2,6 +2,7 @@ import { Product } from '../products/product.model';
 
 export interface AlertProduct extends Product {
     MaNhaCungCap?: number | null;
+    DangCungCap?: boolean | number | null;
     DonGiaNhap?: number | string | null;
     // Chỉ có nếu bạn làm phần "nên làm" ở cuối (số lượng đang nằm trong phiếu chưa nhận)
     SoLuongDangNhap?: number;

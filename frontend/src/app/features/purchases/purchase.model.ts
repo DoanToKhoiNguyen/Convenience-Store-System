@@ -8,10 +8,11 @@ export interface PurchaseDetail {
     MaSanPham: number | string;
     TenSanPham: string;
     SoLuong: number;
+    SoLuongDat?: number | null;
     DonGia: number | string;
     TongGia: number | string;
     lo_hang?: { MaLo: string; HanSuDung: string | null } | null;
-    san_pham?: { MaSanPham: number; TenSanPham: string; HinhAnh: string | null; hinh_anh_url: string | null } | null;
+    san_pham?: { MaSanPham: number; TenSanPham: string; HinhAnh: string | null; hinh_anh_url: string | null; CanhBaoHSD?: number | null } | null;
 }
 
 export interface PurchaseOrder {

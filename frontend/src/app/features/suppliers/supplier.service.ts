@@ -24,6 +24,13 @@ export class SupplierService {
             .pipe(map((res) => res?.data ?? []));
     }
 
+    setProductCooperation(id: number, MaSanPham: number[], DangCungCap: boolean) {
+        return this.http.post<{ message: string; updated: number }>(`${this.url}/${id}/san-pham/hop-tac`, {
+            MaSanPham,
+            DangCungCap,
+        });
+    }
+
     create(body: SupplierPayload) {
         return this.http.post(this.url, body);
     }

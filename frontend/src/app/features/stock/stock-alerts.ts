@@ -186,13 +186,22 @@ interface Group {
             </td>
             <td class="px-4 py-3">
               <div class="flex items-center gap-2.5">
-                <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                  <i class="pi pi-box text-xs"></i>
+                <div class="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200/70">
+                  @if (p.hinh_anh_url) {
+                    <img [src]="p.hinh_anh_url" [alt]="p.TenSanPham" class="h-full w-full object-cover" />
+                  } @else {
+                    <div class="flex h-full w-full items-center justify-center text-slate-400">
+                      <i class="pi pi-image text-[11px]"></i>
+                    </div>
+                  }
                 </div>
                 <div>
                   <div class="font-medium text-slate-800">{{ p.TenSanPham }}</div>
                   @if (p.TenThuongHieu) {
                     <div class="text-xs text-slate-500">{{ p.TenThuongHieu }}</div>
+                  }
+                  @if (!hopTac(p)) {
+                    <div class="mt-0.5 text-xs font-medium text-amber-600">Ngừng hợp tác</div>
                   }
                 </div>
               </div>
@@ -233,13 +242,17 @@ interface Group {
                 <input
                   type="number"
                   min="1"
+                  [max]="maxQty(p) ?? null"
                   class="w-24 rounded-lg border px-2.5 py-1.5 text-right text-sm tabular-nums outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-                  [class]="isSelected(p) && qtyOf(p) < 1 ? 'border-red-400 bg-red-50/40' : 'border-slate-300'"
+                  [class]="isSelected(p) && (qtyOf(p) < 1 || vuotToiDa(p)) ? 'border-red-400 bg-red-50/40' : 'border-slate-300'"
                   [value]="qtyOf(p)"
                   [disabled]="!isSelected(p)"
                   (input)="setQty(p, $any($event.target).value)"
                 />
               </div>
+              @if (isSelected(p) && vuotToiDa(p)) {
+                <div class="mt-1 text-right text-[11px] font-medium text-red-600">Tối đa {{ maxQty(p) }}</div>
+              }
             </td>
           </tr>
         </ng-template>
@@ -269,7 +282,7 @@ interface Group {
     <div class="mt-3 flex items-start gap-2.5 rounded-xl border border-slate-200/70 bg-white px-4 py-3 text-xs text-slate-500 shadow-sm">
       <i class="pi pi-info-circle mt-0.5 text-indigo-500"></i>
       <p>
-        Số lượng cần nhập được gợi ý để đưa tồn kho lên mức tối đa (hoặc gấp đôi mức tối thiểu nếu chưa đặt mức tối đa), bạn có thể sửa.
+        Số lượng cần nhập được gợi ý để đưa tồn kho lên mức tối đa (hoặc gấp đôi mức tối thiểu nếu chưa đặt mức tối đa), bạn có thể sửa nhưng không được vượt quá mức tồn tối đa.
         Sản phẩm chưa có nhà cung cấp cần được cập nhật trước khi lập phiếu.
       </p>
     </div>
@@ -389,7 +402,7 @@ export class StockAlerts {
   readonly canOrder = computed(
     () =>
       this.selectedItems().length > 0 &&
-      this.selectedItems().every((p) => this.qtyOf(p) >= 1) &&
+      this.selectedItems().every((p) => this.qtyOf(p) >= 1 && !this.vuotToiDa(p)) &&
       !this.busy(),
   );
 
@@ -447,6 +460,7 @@ export class StockAlerts {
     return (
       p.MaNhaCungCap != null &&
       this.supplierActive(p) &&
+      this.hopTac(p) &&
       !this.isPending(p) &&
       (this.maxQty(p) ?? 1) > 0
     );
@@ -482,6 +496,10 @@ export class StockAlerts {
     const current = Math.max(Number(p.SoLuongHienTai), 0);
     return Math.max(Number(p.TonKhoToiDa) - current - (p.SoLuongDangNhap ?? 0), 0);
   }
+  vuotToiDa(p: AlertProduct): boolean {
+    const max = this.maxQty(p);
+    return max !== null && this.qtyOf(p) > max;
+  }
   qtyOf(p: AlertProduct): number {
     return this.qty()[key(p)] ?? this.suggested(p);
   }
@@ -492,6 +510,10 @@ export class StockAlerts {
   }
   supplierActive(p: AlertProduct) {
     return Number(p.nha_cung_cap?.TrangThai ?? 1) === 1;
+  }
+
+  hopTac(p: AlertProduct) {
+    return Number(p.DangCungCap ?? 1) === 1;
   }
 
   // Dialog chỉ đọc + nút ở footer nên Enter luôn = xác nhận lập phiếu

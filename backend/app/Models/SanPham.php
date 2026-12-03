@@ -10,10 +10,10 @@ class SanPham extends Model
     protected $primaryKey = 'MaSanPham';
     protected $fillable = ['TenSanPham', 'DonGiaBan', 'DonGiaNhap', 'TonKhoToiThieu', 'TonKhoToiDa', 
     'CanhBaoHSD', 'SoLuongHienTai', 'TenThuongHieu', 'MoTa', 
-    'ThanhPhan', 'TrangThai', 'LoaiSanPham', 'MaDanhMuc', 'MaNhaCungCap', 'HinhAnh', 'TienToLo'];
+    'ThanhPhan', 'TrangThai', 'DangCungCap', 'LoaiSanPham', 'MaDanhMuc', 'MaNhaCungCap', 'HinhAnh', 'TienToLo'];
 
     protected $appends = ['hinh_anh_url'];
-    protected $casts = ['TrangThai' => 'boolean'];
+    protected $casts = ['TrangThai' => 'boolean', 'DangCungCap' => 'boolean'];
     
     public function getHinhAnhUrlAttribute(): ?string
     {

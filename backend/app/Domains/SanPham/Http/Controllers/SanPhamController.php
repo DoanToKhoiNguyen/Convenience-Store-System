@@ -2,7 +2,6 @@
 
 namespace App\Domains\SanPham\Http\Controllers;
 
-use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +25,15 @@ class SanPhamController extends Controller
     {
         return [
             'TenSanPham'     => ['required', 'string', 'max:255',
-                Rule::unique('san_pham', 'TenSanPham')->ignore($ignoreId, 'MaSanPham')],
+                function ($attribute, $value, $fail) use ($ignoreId) {
+                    // So sánh không phân biệt hoa/thường, bỏ khoảng trắng đầu/cuối
+                    $daTonTai = SanPham::whereRaw('lower("TenSanPham") = lower(?)', [trim((string) $value)])
+                        ->when($ignoreId, fn ($q) => $q->where('MaSanPham', '!=', $ignoreId))
+                        ->exists();
+                    if ($daTonTai) {
+                        $fail('Tên sản phẩm đã tồn tại.');
+                    }
+                }],
             'MaDanhMuc'      => 'required|exists:danh_muc,MaDanhMuc',
             'TenThuongHieu'  => 'nullable|string|max:100',
             'MaNhaCungCap'   => 'required|exists:nha_cung_cap,MaNhaCungCap',
@@ -105,6 +112,12 @@ class SanPhamController extends Controller
         }
 
         $data['LoaiSanPham'] = DanhMuc::find($data['MaDanhMuc'])->TenDanhMuc;
+
+        // Đổi sang nhà cung cấp mới thì mặc định nhà mới đang cung cấp sản phẩm
+        if ($doiNhaCungCap) {
+            $data['DangCungCap'] = true;
+        }
+
         // Tiền tố mã lô do hệ thống quản lý, không cho sửa
         $data['TienToLo'] = $sanPham->TienToLo
             ?? $loHang->goiYTienTo($data['TenSanPham'], (int) $sanPham->MaSanPham);

@@ -234,3 +234,45 @@ Lần chạy gần nhất: **19 test, 99 assertion — OK**; frontend build thà
 - Chấm báo: `GET /api/thong-bao` (trả `canh_bao_kho`, `phieu_cho_duyet`, `phieu_cho_nhan`).
 
 Phân quyền route theo vai trò 1 (chủ), 2 (quản lý), 3 (nhân viên) qua middleware `role`.
+
+## 11.Xem Database
+```bash
+docker exec -it convenience-store-postgres-1 psql -U admin -d convenience_store
+\dt                         -- liệt kê các bảng
+
+1. Danh mục & nhà cung cấp
+'SELECT * FROM danh_muc ORDER BY "MaDanhMuc";
+SELECT * FROM nha_cung_cap ORDER BY "MaNhaCungCap";
+SELECT * FROM nha_cung_cap_danh_muc ORDER BY "MaNhaCungCap";
+SELECT "MaSanPham","TenSanPham","MaDanhMuc","MaNhaCungCap","SoLuongHienTai","TonKhoToiDa","CanhBaoHSD","DonGiaNhap","TienToLo","SoLoCuoi","TrangThai" FROM san_pham ORDER BY "MaSanPham" LIMIT 30;'
+
+2. Nhập hàng & lô hàng
+'SELECT * FROM phieu_nhap ORDER BY "MaPhieuNhap" DESC LIMIT 20;
+SELECT * FROM chi_tiet_phieu_nhap WHERE "MaPhieuNhap" = '\''PN27'\'';    # chi tiết 1 phiếu
+SELECT * FROM lo_hang ORDER BY "MaLoHang" DESC LIMIT 30;
+SELECT * FROM lo_hang WHERE "MaPhieuNhap" = '\''PN27'\'';
+SELECT * FROM lo_hang_da_loai ORDER BY "MaLoai" DESC LIMIT 30;'
+
+3. Bán hàng
+'SELECT * FROM hoa_don ORDER BY "MaHoaDon" DESC LIMIT 20;
+SELECT * FROM chi_tiet_hoa_don ORDER BY "MaChiTietHoaDon" DESC LIMIT 30;
+SELECT * FROM hoa_don_lo ORDER BY "MaHoaDonLo" DESC LIMIT 30;
+SELECT * FROM khuyen_mai ORDER BY "MaKhuyenMai";
+SELECT COUNT(*) FROM hoa_don;'
+
+4. Lịch sử tồn kho
+'SELECT * FROM cap_nhat_ton_kho ORDER BY "MaCapNhat" DESC LIMIT 30;'
+
+5. Tài khoản & phân quyền
+'SELECT "MaTaiKhoan","TenDangNhap","HoTen","Email","SoDienThoai","TrangThai","MaVaiTro" FROM tai__khoan ORDER BY "MaTaiKhoan";
+SELECT * FROM vai_tro;
+SELECT * FROM quyen;
+SELECT * FROM tai_khoan_vai_tro;'
+
+Lưu ý: tên bảng là tai__khoan (2 gạch dưới), không phải tai_khoan.
+
+6. Ca làm việc & lịch
+'SELECT * FROM ca_lam_viec;
+SELECT * FROM lich_dang_ky ORDER BY "NgayDangKy" DESC LIMIT 30;
+SELECT * FROM phan_cong ORDER BY "NgayLamViec" DESC LIMIT 30;'
+```

@@ -46,6 +46,7 @@ Route::middleware(['auth:sanctum' , 'active'])->group(function () {
         Route::get('/nha-cung-cap', [NhaCungCapController::class, 'index']);
         Route::post('/nha-cung-cap', [NhaCungCapController::class, 'store']);
         Route::get('/nha-cung-cap/{id}/san-pham', [NhaCungCapController::class, 'sanPham']);
+        Route::post('/nha-cung-cap/{id}/san-pham/hop-tac', [NhaCungCapController::class, 'capNhatHopTacSanPham']);
         Route::put('/nha-cung-cap/{id}', [NhaCungCapController::class, 'update']);
         Route::delete('/nha-cung-cap/{id}', [NhaCungCapController::class, 'destroy']);
         Route::post('/nha-cung-cap/{id}/hien-thi', [NhaCungCapController::class, 'hienLai']);

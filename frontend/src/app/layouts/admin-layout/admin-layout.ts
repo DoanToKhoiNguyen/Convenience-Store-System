@@ -29,28 +29,28 @@ const ACCENTS: Record<Accent, { title: string; icon: string; active: string; act
     icon: 'text-sky-400/80',
     active: 'text-white',
     activeIcon: 'text-sky-200',
-    drop: 'bg-sky-400/25 backdrop-blur-[3px] shadow-[0_0_28px_-6px_rgba(56,189,248,0.9)]',
+    drop: 'bg-sky-400/15 shadow-[0_0_14px_-7px_rgba(56,189,248,0.45)]',
   },
   amber: {
     title: 'text-amber-300',
     icon: 'text-amber-400/80',
     active: 'text-white',
     activeIcon: 'text-amber-200',
-    drop: 'bg-amber-400/25 backdrop-blur-[3px] shadow-[0_0_28px_-6px_rgba(251,191,36,0.9)]',
+    drop: 'bg-amber-400/15 shadow-[0_0_14px_-7px_rgba(251,191,36,0.45)]',
   },
   violet: {
     title: 'text-violet-300',
     icon: 'text-violet-400/80',
     active: 'text-white',
     activeIcon: 'text-violet-200',
-    drop: 'bg-violet-400/25 backdrop-blur-[3px] shadow-[0_0_28px_-6px_rgba(167,139,250,0.9)]',
+    drop: 'bg-violet-400/15 shadow-[0_0_14px_-7px_rgba(167,139,250,0.45)]',
   },
   indigo: {
     title: 'text-indigo-300',
     icon: 'text-indigo-400/80',
     active: 'text-white',
     activeIcon: 'text-indigo-200',
-    drop: 'bg-indigo-400/30 backdrop-blur-[3px] shadow-[0_0_28px_-6px_rgba(129,140,248,0.95)]',
+    drop: 'bg-indigo-400/20 shadow-[0_0_14px_-7px_rgba(129,140,248,0.5)]',
   },
 };
 
@@ -396,12 +396,12 @@ export class AdminLayout {
     );
   }
 
-  // Mục đang chọn: chữ đậm, trắng và có quầng sáng nhẹ cho nổi bật
+  // Mục đang chọn: chữ đậm trắng, không quầng sáng để không bị nhoè
   labelClass(active: boolean): string {
     return (
       'truncate transition-all duration-300' +
       (this.collapsed() ? ' lg:hidden' : '') +
-      (active ? ' font-extrabold tracking-wide text-white drop-shadow-[0_0_7px_rgba(255,255,255,0.45)]' : '')
+      (active ? ' font-extrabold text-white' : '')
     );
   }
 

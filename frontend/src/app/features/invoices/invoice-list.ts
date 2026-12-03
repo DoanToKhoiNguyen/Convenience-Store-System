@@ -5,6 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { TagModule } from 'primeng/tag';
 import { InputTextModule } from 'primeng/inputtext';
+import { TextareaModule } from 'primeng/textarea';
 import { environment } from '../../../environments/environment';
 import { plainEnter } from '../../core/ui/enter';
 import { SalesService } from '../sales/sales.service';
@@ -15,7 +16,7 @@ type Severity = 'success' | 'warn' | 'danger' | 'secondary';
 
 @Component({
   selector: 'app-invoice-list',
-  imports: [DatePipe, DecimalPipe, ButtonModule, DialogModule, TagModule, InputTextModule],
+  imports: [DatePipe, DecimalPipe, ButtonModule, DialogModule, TagModule, InputTextModule, TextareaModule],
   template: `
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
@@ -119,15 +120,13 @@ type Severity = 'success' | 'warn' | 'danger' | 'secondary';
                 </td>
                 <td class="px-4 py-3.5 text-right">
                   <div class="flex justify-end gap-1">
-                    <p-button label="Xem" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="selected.set(inv)" />
                     @if (inv.trang_thai_text === 'cho_thanh_toan') {
                       <p-button
                         label="Thanh toán"
-                        icon="pi pi-check"
+                        icon="pi pi-credit-card"
                         size="small"
-                        severity="success"
                         [disabled]="busy()"
-                        (onClick)="openPay(inv)"
+                        (onClick)="selected.set(inv)"
                       />
                       <p-button
                         label="Hủy"
@@ -138,6 +137,8 @@ type Severity = 'success' | 'warn' | 'danger' | 'secondary';
                         [disabled]="busy()"
                         (onClick)="cancel(inv)"
                       />
+                    } @else {
+                      <p-button label="Xem" icon="pi pi-eye" size="small" [outlined]="true" (onClick)="selected.set(inv)" />
                     }
                   </div>
                 </td>
@@ -301,6 +302,14 @@ type Severity = 'success' | 'warn' | 'danger' | 'secondary';
 
       <ng-template #footer>
         <p-button label="Đóng" [text]="true" (onClick)="selected.set(null)" />
+        @if (selected()?.trang_thai_text === 'cho_thanh_toan') {
+          <p-button
+            label="Thanh toán"
+            icon="pi pi-credit-card"
+            [disabled]="busy()"
+            (onClick)="payFromView(selected()!)"
+          />
+        }
       </ng-template>
     </p-dialog>
 
@@ -380,7 +389,12 @@ type Severity = 'success' | 'warn' | 'danger' | 'secondary';
                   <b class="tabular-nums">{{ given()! - amount(inv) | number: '1.0-0' }} ₫</b>
                 </div>
               }
-              @if (given() !== null && given()! < amount(inv)) {
+              @if (given() === null && amount(inv) > 0) {
+                <div class="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  <i class="pi pi-info-circle text-amber-500"></i>
+                  <span>Nhập số tiền khách đưa để thanh toán.</span>
+                </div>
+              } @else if (given()! < amount(inv)) {
                 <div class="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                   <i class="pi pi-exclamation-circle text-red-500"></i>
                   <span>Khách đưa chưa đủ.</span>
@@ -399,6 +413,53 @@ type Severity = 'success' | 'warn' | 'danger' | 'secondary';
           [loading]="busy()"
           [disabled]="!canConfirm()"
           (onClick)="confirmPay()"
+        />
+      </ng-template>
+    </p-dialog>
+
+    <!-- Hủy hóa đơn -->
+    <p-dialog
+      header="Hủy hóa đơn"
+      [modal]="true"
+      [closable]="!busy()"
+      [visible]="!!canceling()"
+      (visibleChange)="!$event && closeCancel()"
+      [style]="{ width: '26rem', maxWidth: '92vw' }"
+    >
+      @if (canceling(); as inv) {
+        <div class="space-y-3">
+          <div class="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <i class="pi pi-exclamation-triangle mt-0.5 text-red-500"></i>
+            <span>
+              Hủy hóa đơn <b>#{{ inv.MaHoaDon }}</b> ({{ inv.TongTien | number: '1.0-0' }} ₫)? Hàng đang giữ sẽ được hoàn lại kho.
+            </span>
+          </div>
+          <div>
+            <label for="ly-do-huy" class="mb-1.5 block text-sm font-medium text-slate-700">
+              Lý do hủy <span class="text-red-500">*</span>
+            </label>
+            <textarea
+              pTextarea
+              id="ly-do-huy"
+              rows="3"
+              class="w-full"
+              placeholder="Ví dụ: Khách không thanh toán"
+              [value]="cancelReason()"
+              (input)="cancelReason.set($any($event.target).value)"
+            ></textarea>
+          </div>
+        </div>
+      }
+
+      <ng-template #footer>
+        <p-button label="Không" [text]="true" [disabled]="busy()" (onClick)="closeCancel()" />
+        <p-button
+          label="Hủy hóa đơn"
+          icon="pi pi-times"
+          severity="danger"
+          [loading]="busy()"
+          [disabled]="!cancelReason().trim() || busy()"
+          (onClick)="confirmCancel()"
         />
       </ng-template>
     </p-dialog>
@@ -428,6 +489,8 @@ export class InvoiceList {
 
   readonly selected = signal<InvoiceItem | null>(null);
   readonly paying = signal<InvoiceItem | null>(null);
+  readonly canceling = signal<InvoiceItem | null>(null);
+  readonly cancelReason = signal('');
   readonly method = signal('Tiền mặt');
   readonly txCode = signal('');
   readonly given = signal<number | null>(null);
@@ -450,8 +513,10 @@ export class InvoiceList {
   readonly canConfirm = computed(() => {
     const inv = this.paying();
     if (!inv || this.busy()) return false;
+    if (this.method() !== 'Tiền mặt') return true;
+    const p = Number(inv.TongTien);
     const g = this.given();
-    return this.method() !== 'Tiền mặt' || g === null || g >= Number(inv.TongTien);
+    return p <= 0 || (g !== null && g >= p);
   });
 
   constructor() {
@@ -535,6 +600,12 @@ export class InvoiceList {
     this.paying.set(inv);
   }
 
+  // Từ dialog xem chi tiết: đóng dialog rồi mở dialog thanh toán
+  payFromView(inv: InvoiceItem) {
+    this.selected.set(null);
+    this.openPay(inv);
+  }
+
   closePay() {
     if (!this.busy()) this.paying.set(null);
   }
@@ -570,22 +641,31 @@ export class InvoiceList {
   }
 
   cancel(inv: InvoiceItem) {
-    const reason = prompt(
-      `Hủy hóa đơn #${inv.MaHoaDon}? Hàng đang giữ sẽ được hoàn lại kho.\nLý do hủy:`,
-      'Khách không thanh toán',
-    );
-    if (reason === null) return;
+    this.cancelReason.set('Khách không thanh toán');
+    this.canceling.set(inv);
+  }
+
+  closeCancel() {
+    if (!this.busy()) this.canceling.set(null);
+  }
+
+  confirmCancel() {
+    const inv = this.canceling();
+    const reason = this.cancelReason().trim();
+    if (!inv || !reason || this.busy()) return;
 
     this.busy.set(true);
     this.error.set(null);
     this.service.cancel(inv.MaHoaDon, reason).subscribe({
       next: () => {
         this.busy.set(false);
+        this.canceling.set(null);
         this.notify(`Đã hủy hóa đơn #${inv.MaHoaDon} và hoàn lại tồn kho.`);
         this.load();
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);
+        this.canceling.set(null);
         this.error.set(e.error?.message ?? 'Hủy hóa đơn thất bại.');
         this.load();
       },

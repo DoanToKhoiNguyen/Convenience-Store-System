@@ -61,26 +61,69 @@ class NhaCungCapController extends Controller
 
         $ds = SanPham::where('MaNhaCungCap', $id)
             ->orWhereIn('MaSanPham', $lichSu->keys())
-            ->get(['MaSanPham', 'TenSanPham', 'TrangThai', 'MaNhaCungCap', 'HinhAnh'])
+            ->get(['MaSanPham', 'TenSanPham', 'TrangThai', 'DangCungCap', 'MaNhaCungCap', 'HinhAnh'])
             ->map(function ($sp) use ($id, $lichSu) {
                 $ls = $lichSu[$sp->MaSanPham] ?? null;
+                $thuocNcc = (int) $sp->MaNhaCungCap === (int) $id;
 
                 return [
                     'MaSanPham'     => (int) $sp->MaSanPham,
                     'TenSanPham'    => $sp->TenSanPham,
                     'hinh_anh_url'  => $sp->hinh_anh_url,
                     'dang_ban'      => $sp->TrangThai !== false,
-                    'dang_cung_cap' => (int) $sp->MaNhaCungCap === (int) $id,
+                    'thuoc_ncc'     => $thuocNcc,
+                    'dang_cung_cap' => $thuocNcc && $sp->DangCungCap !== false,
                     'so_phieu'      => (int) ($ls->so_phieu ?? 0),
                     'tong_so_luong' => (int) ($ls->tong_so_luong ?? 0),
                 ];
             })
-            ->sortBy([['dang_cung_cap', 'desc'], ['so_phieu', 'desc'], ['TenSanPham', 'asc']])
+            ->sortBy([['thuoc_ncc', 'desc'], ['so_phieu', 'desc'], ['TenSanPham', 'asc']])
             ->values();
 
         return response()->json([
             'message' => 'Lấy sản phẩm của nhà cung cấp thành công',
             'data'    => $ds,
+        ]);
+    }
+
+    /**
+     * Bật/tắt hợp tác cho một hoặc nhiều sản phẩm đang thuộc nhà cung cấp.
+     * Chỉ ảnh hưởng khả năng nhập hàng, không ẩn sản phẩm khỏi bán.
+     */
+    public function capNhatHopTacSanPham(Request $request, $id): JsonResponse
+    {
+        $nhaCungCap = NhaCungCap::find($id);
+        if (!$nhaCungCap) {
+            return response()->json(['message' => 'Không tìm thấy nhà cung cấp.'], 404);
+        }
+
+        $data = $request->validate([
+            'MaSanPham'   => 'required|array|min:1',
+            'MaSanPham.*' => 'integer|distinct|exists:san_pham,MaSanPham',
+            'DangCungCap' => 'required|boolean',
+        ]);
+
+        $ids = array_map('intval', $data['MaSanPham']);
+        $hopLe = SanPham::where('MaNhaCungCap', $id)
+            ->whereIn('MaSanPham', $ids)
+            ->pluck('MaSanPham')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        if (count($hopLe) !== count($ids)) {
+            return response()->json([
+                'message' => 'Có sản phẩm không thuộc nhà cung cấp này.',
+                'errors'  => ['MaSanPham' => ['Có sản phẩm không thuộc nhà cung cấp này.']],
+            ], 422);
+        }
+
+        SanPham::whereIn('MaSanPham', $hopLe)->update(['DangCungCap' => (bool) $data['DangCungCap']]);
+
+        return response()->json([
+            'message' => $data['DangCungCap']
+                ? 'Đã hợp tác lại ' . count($hopLe) . ' sản phẩm.'
+                : 'Đã ngừng hợp tác ' . count($hopLe) . ' sản phẩm.',
+            'updated' => count($hopLe),
         ]);
     }
 

@@ -24,7 +24,11 @@ export interface SupplierProduct {
     MaSanPham: number;
     TenSanPham: string;
     hinh_anh_url: string | null;
+    /** Sản phẩm đang được bán (cột TrangThai) */
     dang_ban: boolean;
+    /** Sản phẩm hiện thuộc nhà cung cấp đang xem */
+    thuoc_ncc: boolean;
+    /** Nhà cung cấp hiện tại còn hợp tác cung cấp sản phẩm này */
     dang_cung_cap: boolean;
     so_phieu: number;
     tong_so_luong: number;

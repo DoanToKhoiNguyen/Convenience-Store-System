@@ -16,7 +16,7 @@ import { SupplierItem } from '../suppliers/supplier.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { ROLE } from '../../core/auth/roles';
 import { plainEnter } from '../../core/ui/enter';
-import { formatDate } from '../shifts/week.util';
+import { addDays, formatDate } from '../shifts/week.util';
 
 type Severity = 'warn' | 'info' | 'danger' | 'success';
 
@@ -301,6 +301,9 @@ const STATUS: Record<number, { label: string; severity: Severity }> = {
                       <div class="truncate text-sm font-medium text-slate-800">{{ d.TenSanPham }}</div>
                       <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                         <span class="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 font-semibold text-indigo-700">SL {{ d.SoLuong }}</span>
+                        @if (giamSoVoiDat(d)) {
+                          <span class="text-[11px] text-slate-400">(đặt {{ d.SoLuongDat }})</span>
+                        }
                         <span class="text-slate-300">·</span>
                         <span>{{ d.DonGia | number: '1.0-0' }} ₫/sp</span>
                       </div>
@@ -345,7 +348,7 @@ const STATUS: Record<number, { label: string; severity: Severity }> = {
       [visible]="!!selected()"
       (visibleChange)="!$event && selected.set(null)"
       (keydown.enter)="onEnter($event)"
-      [style]="{ width: '42rem', maxWidth: '94vw' }"
+      [style]="{ width: mode() === 'receive' ? '48rem' : '42rem', maxWidth: '94vw' }"
     >
       @if (selected(); as o) {
         <div class="mb-3 rounded-xl border border-slate-200/70 bg-slate-50/60 p-3">
@@ -369,7 +372,7 @@ const STATUS: Record<number, { label: string; severity: Severity }> = {
         @if (mode() === 'receive') {
           <div class="mb-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
             <i class="pi pi-calendar-plus mt-0.5 text-[11px]"></i>
-            <span>Nhập hạn sử dụng in trên bao bì cho từng dòng (để trống nếu hàng không có hạn). Mỗi dòng sẽ tạo một lô hàng riêng.</span>
+            <span>Nhập hạn sử dụng in trên bao bì cho từng dòng (để trống nếu hàng không có hạn). Hạn sử dụng phải còn nhiều hơn số ngày cảnh báo của sản phẩm — mỗi dòng tạo một lô riêng. Nếu nhà cung cấp giao thiếu, giảm <b>Số lượng nhận</b> (chỉ giảm, không tăng so với số đặt).</span>
           </div>
         }
 
@@ -381,7 +384,7 @@ const STATUS: Record<number, { label: string; severity: Severity }> = {
                   <th class="px-4 py-2 text-left font-semibold">Lô</th>
                 }
                 <th class="px-4 py-2 text-left font-semibold">Sản phẩm</th>
-                <th class="px-4 py-2 text-right font-semibold">SL</th>
+                <th class="px-4 py-2 text-right font-semibold">{{ mode() === 'receive' ? 'SL nhận' : 'SL' }}</th>
                 <th class="px-4 py-2 text-right font-semibold">Đơn giá</th>
                 <th class="px-4 py-2 text-right font-semibold">Thành tiền</th>
                 @if (mode() === 'receive') {
@@ -409,19 +412,55 @@ const STATUS: Record<number, { label: string; severity: Severity }> = {
                       <span class="text-slate-700">{{ d.TenSanPham }}</span>
                     </div>
                   </td>
-                  <td class="px-4 py-2 text-right tabular-nums text-slate-700">{{ d.SoLuong }}</td>
+                  <td class="px-4 py-2 text-right tabular-nums text-slate-700">
+                    @if (mode() === 'receive') {
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        [max]="d.SoLuong"
+                        [value]="rawNhan(d)"
+                        (input)="setSoLuongNhan(d, $any($event.target).value)"
+                        (blur)="chuanHoaSoLuong(d)"
+                        [class]="
+                          'w-20 rounded-lg border px-2 py-1 text-right text-sm outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100' +
+                          (soNhanHopLe(d) ? ' border-slate-300' : ' border-red-400 ring-2 ring-red-100')
+                        "
+                      />
+                      @if (daGiam(d)) {
+                        <div class="mt-1 text-[11px] text-amber-600">Đặt {{ d.SoLuong }}</div>
+                      }
+                    } @else {
+                      {{ d.SoLuong }}
+                      @if (giamSoVoiDat(d)) {
+                        <div class="text-[11px] font-normal text-slate-400">đặt {{ d.SoLuongDat }}</div>
+                      }
+                    }
+                  </td>
                   <td class="px-4 py-2 text-right tabular-nums text-slate-700">{{ d.DonGia | number: '1.0-0' }}</td>
-                  <td class="px-4 py-2 text-right tabular-nums text-slate-800">{{ d.TongGia | number: '1.0-0' }}</td>
+                  <td class="px-4 py-2 text-right tabular-nums text-slate-800">{{ thanhTien(d) | number: '1.0-0' }}</td>
 
                   @if (mode() === 'receive') {
-                    <td class="px-4 py-2">
+                    <td class="px-4 py-2 align-top">
                       <input
                         type="date"
-                        class="rounded-lg border border-slate-300 px-2 py-1 text-sm outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
-                        [min]="today"
+                        [class]="
+                          'rounded-lg border px-2 py-1 text-sm outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100' +
+                          (loiHan(d) ? ' border-red-400 ring-2 ring-red-100' : ' border-slate-300')
+                        "
+                        [min]="minHan(d)"
                         [value]="dates()[d.MaChiTietPhieuNhap] ?? ''"
                         (input)="setDate(d.MaChiTietPhieuNhap, $any($event.target).value)"
                       />
+                      @if (nguongHSD(d) > 0) {
+                        <p class="mt-1 text-[11px]" [class]="loiHan(d) ? 'font-medium text-red-600' : 'text-slate-400'">
+                          @if (loiHan(d); as loi) {
+                            {{ loi }}
+                          } @else {
+                            Nhận được lô còn nhiều hơn {{ nguongHSD(d) }} ngày (từ {{ minHan(d) | date: 'dd/MM/yyyy' }})
+                          }
+                        </p>
+                      }
                     </td>
                   }
                 </tr>
@@ -432,7 +471,7 @@ const STATUS: Record<number, { label: string; severity: Severity }> = {
 
         <div class="mt-3 flex items-center justify-end gap-2 text-sm">
           <span class="text-slate-500">Tổng:</span>
-          <span class="text-base font-semibold tabular-nums text-indigo-700">{{ o.TongGiaTri | number: '1.0-0' }} ₫</span>
+          <span class="text-base font-semibold tabular-nums text-indigo-700">{{ tongHienThi(o) | number: '1.0-0' }} ₫</span>
         </div>
       }
 
@@ -541,6 +580,8 @@ export class PurchaseList {
   readonly selected = signal<PurchaseOrder | null>(null);
   readonly mode = signal<'view' | 'receive'>('view');
   readonly dates = signal<Record<number, string>>({});
+  // Số lượng thực nhận theo từng dòng (raw string để người dùng đang gõ dở không bị nhảy số)
+  readonly soLuongNhan = signal<Record<number, string>>({});
   readonly today = formatDate(new Date());
 
   // Dòng nào đang mở phần chi tiết sản phẩm (chỉ dành cho phiếu có từ 2 mặt hàng)
@@ -629,8 +670,7 @@ export class PurchaseList {
 
   readonly canConfirm = computed(() => {
     const lines = this.selected()?.chi_tiet_phieu_nhap ?? [];
-    const d = this.dates();
-    return lines.length > 0;
+    return lines.length > 0 && lines.every((l) => !this.loiHan(l) && this.soNhanHopLe(l));
   });
 
   status(o: PurchaseOrder) {
@@ -753,12 +793,89 @@ export class PurchaseList {
 
   openReceive(o: PurchaseOrder) {
     this.dates.set({});
+    const soLuong: Record<number, string> = {};
+    for (const l of o.chi_tiet_phieu_nhap ?? []) {
+      soLuong[l.MaChiTietPhieuNhap] = String(l.SoLuong);
+    }
+    this.soLuongNhan.set(soLuong);
     this.mode.set('receive');
     this.selected.set(o);
   }
 
   setDate(id: number, value: string) {
     this.dates.update((d) => ({ ...d, [id]: value }));
+  }
+
+  rawNhan(d: PurchaseDetail): string {
+    return this.soLuongNhan()[d.MaChiTietPhieuNhap] ?? String(d.SoLuong);
+  }
+
+  nhanCua(d: PurchaseDetail): number {
+    const n = Math.trunc(Number(this.rawNhan(d)));
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  setSoLuongNhan(d: PurchaseDetail, value: string) {
+    this.soLuongNhan.update((m) => ({ ...m, [d.MaChiTietPhieuNhap]: value }));
+  }
+
+  // Rời ô nhập: kẹp về khoảng 1..số đặt
+  chuanHoaSoLuong(d: PurchaseDetail) {
+    const soDat = Number(d.SoLuong);
+    const raw = this.rawNhan(d).trim();
+    const n = raw === '' ? NaN : Math.trunc(Number(raw));
+    const chuan = Number.isFinite(n) ? Math.min(Math.max(n, 1), soDat) : soDat;
+    this.soLuongNhan.update((m) => ({ ...m, [d.MaChiTietPhieuNhap]: String(chuan) }));
+  }
+
+  soNhanHopLe(d: PurchaseDetail): boolean {
+    const n = Number(this.rawNhan(d));
+    return Number.isInteger(n) && n >= 1 && n <= Number(d.SoLuong);
+  }
+
+  daGiam(d: PurchaseDetail): boolean {
+    return this.nhanCua(d) < Number(d.SoLuong);
+  }
+
+  // Phiếu đã nhận: số lượng đã bị giảm so với số đặt
+  giamSoVoiDat(d: PurchaseDetail): boolean {
+    return d.SoLuongDat != null && Number(d.SoLuongDat) > Number(d.SoLuong);
+  }
+
+  thanhTien(d: PurchaseDetail): number {
+    return this.mode() === 'receive'
+      ? this.nhanCua(d) * Number(d.DonGia)
+      : Number(d.TongGia);
+  }
+
+  tongHienThi(o: PurchaseOrder): number {
+    if (this.mode() !== 'receive') return Number(o.TongGiaTri);
+    return (o.chi_tiet_phieu_nhap ?? []).reduce((s, d) => s + this.nhanCua(d) * Number(d.DonGia), 0);
+  }
+
+  // Số ngày cảnh báo hạn dùng của sản phẩm trên dòng nhận hàng
+  nguongHSD(d: PurchaseDetail): number {
+    const n = Number(d.san_pham?.CanhBaoHSD ?? 0);
+    return n > 0 ? n : 0;
+  }
+
+  // HSD sớm nhất được nhận: phải còn NHIỀU HƠN số ngày cảnh báo
+  minHan(d: PurchaseDetail): string {
+    const n = this.nguongHSD(d);
+    return n > 0 ? addDays(this.today, n + 1) : this.today;
+  }
+
+  loiHan(d: PurchaseDetail): string | null {
+    const v = this.dates()[d.MaChiTietPhieuNhap];
+    const n = this.nguongHSD(d);
+    if (!v || n <= 0) return null;
+
+    const [y, m, day] = v.split('-').map(Number);
+    const now = new Date();
+    const homNay = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const conLai = Math.round((Date.UTC(y, m - 1, day) - homNay) / 86400000);
+
+    return conLai > n ? null : `Chỉ còn ${conLai} ngày, phải nhiều hơn ${n} ngày cảnh báo.`;
   }
 
   approve(o: PurchaseOrder) {
@@ -800,6 +917,7 @@ export class PurchaseList {
     if (!o) return;
     const items = (o.chi_tiet_phieu_nhap ?? []).map((l) => ({
       MaChiTietPhieuNhap: l.MaChiTietPhieuNhap,
+      SoLuongNhan: this.nhanCua(l),
       HanSuDung: this.dates()[l.MaChiTietPhieuNhap] || null,
     }));
     this.run(this.service.receive(o.MaPhieuNhap, items), 'Đã nhận hàng và cộng tồn kho.', () =>
