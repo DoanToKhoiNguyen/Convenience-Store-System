@@ -69,12 +69,30 @@ import { StaffService } from './staff.service';
         <div class="flex items-center gap-2 text-sm font-semibold text-slate-700">
           <i class="pi pi-list text-indigo-500"></i>
           Danh sách tài khoản
-          <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ staff().length }}</span>
+          <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">{{ filtered().length }}</span>
         </div>
+        @if (canEdit()) {
+          <div class="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+            @for (r of filterRoles; track r.value) {
+              <button
+                type="button"
+                class="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors"
+                [class]="roleFilter() === r.value
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-500 hover:bg-white hover:text-indigo-700'"
+                [title]="roleFilter() === r.value ? 'Nhấn lần nữa để bỏ lọc' : 'Lọc theo ' + r.label.toLowerCase()"
+                (click)="toggleRoleFilter(r.value)"
+              >
+                <i class="pi {{ r.icon }} text-[10px]"></i>
+                {{ r.label }}
+              </button>
+            }
+          </div>
+        }
       </div>
 
       <p-table
-        [value]="staff()"
+        [value]="filtered()"
         [loading]="loading()"
         [paginator]="true"
         [rows]="10"
@@ -128,17 +146,19 @@ import { StaffService } from './staff.service';
             @if (canEdit()) {
               <td class="px-4 py-3 text-right">
                 <div class="flex justify-end gap-1">
-                  <p-button
-                    icon="pi pi-pencil"
-                    size="small"
-                    [text]="true"
-                    [rounded]="true"
-                    ariaLabel="Sửa nhân viên"
-                    pTooltip="Sửa"
-                    tooltipPosition="top"
-                    (onClick)="openEdit(s)"
-                  />
-                  @if (!isMe(s)) {
+                  @if (isOwner() || !isOwnerRow(s)) {
+                    <p-button
+                      icon="pi pi-pencil"
+                      size="small"
+                      [text]="true"
+                      [rounded]="true"
+                      ariaLabel="Sửa nhân viên"
+                      pTooltip="Sửa"
+                      tooltipPosition="top"
+                      (onClick)="openEdit(s)"
+                    />
+                  }
+                  @if (isOwner() && !isMe(s)) {
                     <p-button
                       icon="pi pi-key"
                       size="small"
@@ -182,7 +202,9 @@ import { StaffService } from './staff.service';
                   <div class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100">
                     <i class="pi pi-inbox text-xl"></i>
                   </div>
-                  <span class="text-sm text-slate-500">Chưa có nhân viên nào.</span>
+                  <span class="text-sm text-slate-500">
+                    {{ roleFilter() !== null ? 'Không có tài khoản nào khớp bộ lọc.' : 'Chưa có nhân viên nào.' }}
+                  </span>
                 </div>
               }
             </td>
@@ -251,18 +273,25 @@ import { StaffService } from './staff.service';
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label for="sl-vaitro" class="mb-1 block text-sm font-medium text-slate-700">Vai trò</label>
-              <select
-                id="sl-vaitro"
-                formControlName="MaVaiTro"
-                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100 disabled:text-slate-400"
-              >
-                @for (r of roles; track r.value) {
-                  <option [ngValue]="r.value">{{ r.label }}</option>
-                }
-              </select>
+              @if (editing() && isMe(editing()!)) {
+                <div class="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500">
+                  <span>{{ roleName(editing()!) }}</span>
+                  <i class="pi pi-lock text-xs text-slate-400"></i>
+                </div>
+              } @else {
+                <select
+                  id="sl-vaitro"
+                  formControlName="MaVaiTro"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition-colors focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  @for (r of roles; track r.value) {
+                    <option [ngValue]="r.value">{{ r.label }}</option>
+                  }
+                </select>
+              }
             </div>
 
-            @if (editing()) {
+            @if (editing() && isOwner()) {
               <div>
                 <label for="sl-trangthai" class="mb-1 block text-sm font-medium text-slate-700">Trạng thái</label>
                 <select
@@ -313,11 +342,6 @@ export class StaffList {
   private fb = inject(FormBuilder);
   private confirm = inject(ConfirmationService);
 
-  readonly roles = [ROLE.OWNER, ROLE.MANAGER, ROLE.STAFF].map((v) => ({
-    value: v as number,
-    label: ROLE_LABEL[v],
-  }));
-
   readonly staff = signal<Staff[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -328,8 +352,32 @@ export class StaffList {
   readonly editing = signal<Staff | null>(null);
   readonly formError = signal<string | null>(null);
 
-  // Chỉ chủ doanh nghiệp được thêm / sửa / khóa (khớp route role:1 ở backend)
-  readonly canEdit = computed(() => this.auth.hasAnyRole([ROLE.OWNER]));
+  readonly isOwner = computed(() => this.auth.hasAnyRole([ROLE.OWNER]));
+
+  // Chủ và quản lý được thêm / sửa thông tin nhân viên
+  readonly canEdit = computed(() => this.auth.hasAnyRole([ROLE.OWNER, ROLE.MANAGER]));
+
+  // Không ai được gán vai trò chủ — dropdown chỉ có Quản lý và Nhân viên
+  readonly roles = [ROLE.MANAGER, ROLE.STAFF].map((v) => ({
+    value: v as number,
+    label: ROLE_LABEL[v],
+  }));
+
+  // Bộ lọc vai trò (2 nút, chỉ Chủ và Quản lý thấy). Mặc định không lọc.
+  readonly roleFilter = signal<number | null>(null);
+  readonly filterRoles = [
+    { value: ROLE.MANAGER as number, label: ROLE_LABEL[ROLE.MANAGER], icon: 'pi-briefcase' },
+    { value: ROLE.STAFF as number, label: ROLE_LABEL[ROLE.STAFF], icon: 'pi-user' },
+  ];
+
+  readonly filtered = computed(() => {
+    const f = this.roleFilter();
+    return f === null ? this.staff() : this.staff().filter((s) => Number(s.MaVaiTro) === f);
+  });
+
+  toggleRoleFilter(role: number) {
+    this.roleFilter.set(this.roleFilter() === role ? null : role);
+  }
 
   readonly form = this.fb.nonNullable.group({
     HoTen: ['', Validators.required],
@@ -350,6 +398,10 @@ export class StaffList {
 
   isMe(s: Staff) {
     return s.MaTaiKhoan === this.auth.user()?.MaTaiKhoan;
+  }
+
+  isOwnerRow(s: Staff) {
+    return Number(s.MaVaiTro) === ROLE.OWNER;
   }
 
   roleName(s: Staff) {
@@ -384,6 +436,8 @@ export class StaffList {
   }
 
   openEdit(s: Staff) {
+    // Quản lý không được sửa tài khoản chủ
+    if (!this.isOwner() && this.isOwnerRow(s)) return;
     this.editing.set(s);
     this.formError.set(null);
     this.form.reset({
@@ -419,7 +473,7 @@ export class StaffList {
     if (this.form.invalid) return;
 
     const current = this.editing();
-    if (current && !this.form.getRawValue().TrangThai && this.isActive(current)) {
+    if (this.isOwner() && current && !this.form.getRawValue().TrangThai && this.isActive(current)) {
       this.confirm.confirm({
         header: 'Khóa tài khoản',
         message: `Khóa tài khoản "${current.HoTen}"? Họ sẽ bị đăng xuất ngay.`,
@@ -447,7 +501,7 @@ export class StaffList {
       };
       if (!this.isMe(current)) {
         body.MaVaiTro = Number(v.MaVaiTro);
-        body.TrangThai = v.TrangThai;
+        if (this.isOwner()) body.TrangThai = v.TrangThai;
       }
       request = this.service.update(current.MaTaiKhoan, body);
     } else {

@@ -91,7 +91,7 @@ class HoaDonController extends Controller
             $hoaDon = $this->service->thanhToan((int) $maHD, $request->user()->MaTaiKhoan, [
                 'maGiaoDich'  => $request->input('maGiaoDich'),
                 'tenGiaoDich' => $request->input('tenGiaoDich'),
-                
+                'khachDua'    => $request->input('khachDua'),
             ]);
         } catch (\DomainException $e) {
             return $this->loi($e);

@@ -114,10 +114,25 @@ type Tab = 'sap_het_han' | 'da_loai';
             @for (l of items(); track l.MaLoHang) {
               <tr class="transition-colors hover:bg-indigo-100/60">
                 <td class="px-4 py-3">
-                  <div class="font-medium text-slate-800">{{ l.TenSanPham }}</div>
-                  @if (l.LoaiSanPham) {
-                    <div class="text-xs text-slate-500">{{ l.LoaiSanPham }}</div>
-                  }
+                  <div class="flex items-center gap-3">
+                    @if (l.HinhAnh) {
+                      <img
+                        [src]="l.HinhAnh"
+                        [alt]="l.TenSanPham"
+                        class="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                      />
+                    } @else {
+                      <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                        <i class="pi pi-image text-xs"></i>
+                      </div>
+                    }
+                    <div class="min-w-0">
+                      <div class="font-medium text-slate-800">{{ l.TenSanPham }}</div>
+                      @if (l.LoaiSanPham) {
+                        <div class="text-xs text-slate-500">{{ l.LoaiSanPham }}</div>
+                      }
+                    </div>
+                  </div>
                 </td>
                 <td class="px-4 py-3 font-medium text-slate-700">{{ l.MaLo }}</td>
                 <td class="px-4 py-3 text-slate-600">{{ l.HanSuDung | date: 'dd/MM/yyyy' }}</td>
@@ -158,7 +173,22 @@ type Tab = 'sap_het_han' | 'da_loai';
           <tbody class="divide-y divide-slate-100">
             @for (r of removed(); track r.MaLoai) {
               <tr class="transition-colors hover:bg-indigo-100/60">
-                <td class="px-4 py-3 font-medium text-slate-800">{{ r.TenSanPham }}</td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-3">
+                    @if (r.HinhAnh) {
+                      <img
+                        [src]="r.HinhAnh"
+                        [alt]="r.TenSanPham"
+                        class="h-9 w-9 shrink-0 rounded-lg object-cover ring-1 ring-slate-200"
+                      />
+                    } @else {
+                      <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                        <i class="pi pi-image text-xs"></i>
+                      </div>
+                    }
+                    <span class="font-medium text-slate-800">{{ r.TenSanPham }}</span>
+                  </div>
+                </td>
                 <td class="px-4 py-3 font-medium text-slate-700">{{ r.MaLo }}</td>
                 <td class="px-4 py-3 text-slate-600">{{ r.HanSuDung | date: 'dd/MM/yyyy' }}</td>
                 <td class="px-4 py-3 text-slate-600">{{ r.LyDo ?? '—' }}</td>

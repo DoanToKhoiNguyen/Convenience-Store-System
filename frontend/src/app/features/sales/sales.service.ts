@@ -56,21 +56,22 @@ export class SalesService {
             .post<{ data: Invoice }>(`${this.url}/${id}/cho-thanh-toan`, {})
             .pipe(map((r) => r.data));
     }
-    pay(id: number, method: string, txCode: string | null = null) {
+    pay(id: number, method: string, txCode: string | null = null, khachDua: number | null = null) {
         return this.http
             .put<{ data: Invoice }>(`${this.url}/${id}/thanh-toan`, {
                 tenGiaoDich: method,
                 maGiaoDich: txCode,
                 tienGiamGia: 0,
+                khachDua,
             })
             .pipe(map((res) => res.data));
     }
 
     // Dùng cho tiền mặt: tạo nháp rồi thanh toán luôn
-    checkout(lines: CheckoutLine[], method: string) {
+    checkout(lines: CheckoutLine[], method: string, khachDua: number | null = null) {
         return this.createDraft(lines).pipe(
             switchMap((draft) =>
-                this.pay(draft.id, method).pipe(
+                this.pay(draft.id, method, null, khachDua).pipe(
                     catchError((err) => this.cancelDraft(draft.id).pipe(switchMap(() => throwError(() => err)))),
                 ),
             ),

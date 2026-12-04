@@ -140,14 +140,23 @@ class PhieuNhapController extends Controller
         DB::beginTransaction();
 
         try {
-            // 1. Tìm phiếu nhập theo ID
-            $phieuNhap = PhieuNhap::findOrFail($id);
+            // 1. Khóa dòng để tránh 2 người duyệt/hủy cùng lúc
+            $phieuNhap = PhieuNhap::lockForUpdate()->findOrFail($id);
 
-            // 2. Kiểm tra nếu phiếu đã được duyệt rồi thì thông báo
-            if ($phieuNhap->TrangThai == 2) {
+            // 2. Chỉ phiếu đang chờ duyệt (TrangThai = 1) mới được duyệt
+            if ((int) $phieuNhap->TrangThai !== 1) {
+                $message = match ((int) $phieuNhap->TrangThai) {
+                    2 => 'Phiếu nhập này đã được duyệt trước đó!',
+                    3 => 'Phiếu nhập đã bị hủy, không thể duyệt.',
+                    4 => 'Phiếu nhập đã được nhận hàng, không thể duyệt.',
+                    default => 'Phiếu nhập không ở trạng thái chờ duyệt.',
+                };
+
+                DB::rollBack();
+
                 return response()->json([
                     'success' => false,
-                    'message' => 'Phiếu nhập này đã ở trạng thái đã duyệt trước đó!',
+                    'message' => $message,
                 ], 400);
             }
 
@@ -182,20 +191,25 @@ class PhieuNhapController extends Controller
         DB::beginTransaction();
 
         try {
-            // 1. Tìm phiếu nhập theo ID
-            $phieuNhap = PhieuNhap::findOrFail($id);
+            // 1. Khóa dòng để tránh 2 người thao tác cùng lúc
+            $phieuNhap = PhieuNhap::lockForUpdate()->findOrFail($id);
 
-            // 2. Kiểm tra nếu phiếu đã ở trạng thái Đã hủy rồi thì không cho hủy nữa
-            if ($phieuNhap->TrangThai == 3) { // Giả sử 3 là trạng thái Đã hủy
+            // 2. Chỉ phiếu đang chờ duyệt (TrangThai = 1) mới được hủy
+            if ((int) $phieuNhap->TrangThai !== 1) {
+                $message = match ((int) $phieuNhap->TrangThai) {
+                    2 => 'Phiếu nhập đã được duyệt, không thể hủy.',
+                    3 => 'Phiếu nhập này đã bị hủy trước đó rồi!',
+                    4 => 'Phiếu nhập đã được nhận hàng, không thể hủy.',
+                    default => 'Phiếu nhập không ở trạng thái chờ duyệt.',
+                };
+
+                DB::rollBack();
+
                 return response()->json([
                     'success' => false,
-                    'message' => 'Phiếu nhập này đã bị hủy trước đó rồi!',
+                    'message' => $message,
                 ], 400);
             }
-
-            // (Tùy chọn) Nếu phiếu đã duyệt rồi (TrangThai == 2) thì có cho hủy không? 
-            // Thường thì nếu đã duyệt kho rồi thì không cho hủy trực tiếp mà phải làm phiếu trả hàng, 
-            // nhưng ở đây bạn đang để tách biệt kho nên có thể tùy chỉnh logic chặn ở đây nếu cần.
 
             // 3. Cập nhật trạng thái thành "Đã hủy" (Ví dụ: TrangThai = 3)
             $phieuNhap->TrangThai = 3; 

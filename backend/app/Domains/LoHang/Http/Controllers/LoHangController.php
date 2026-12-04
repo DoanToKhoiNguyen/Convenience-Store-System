@@ -45,6 +45,7 @@ class LoHangController extends Controller
                 'TenSanPham'  => $sp->TenSanPham,
                 'LoaiSanPham' => $sp->LoaiSanPham,
                 'CanhBaoHSD'  => $nguong,
+                'HinhAnh'     => $sp->hinh_anh_url,
             ];
         }
 
@@ -56,13 +57,14 @@ class LoHangController extends Controller
     {
         $this->service->loaiLoHetHan();
 
-        $ds = LoHangDaLoai::with('taiKhoan')
+        $ds = LoHangDaLoai::with(['taiKhoan', 'sanPham'])
             ->orderByDesc('ThoiGianLoai')
             ->orderByDesc('MaLoai')
             ->get()
             ->map(fn ($r) => [
                 'MaLoai'        => (int) $r->MaLoai,
                 'TenSanPham'    => $r->TenSanPham,
+                'HinhAnh'       => $r->sanPham?->hinh_anh_url,
                 'MaLo'          => $r->MaLo,
                 'HanSuDung'     => $r->HanSuDung?->toDateString(),
                 'SoLuongLoai'   => (int) $r->SoLuongLoai,

@@ -571,7 +571,7 @@ const categoryOf = (p: Product) => p.LoaiSanPham?.trim() || OTHER;
             <label class="mb-1.5 block text-sm font-medium text-slate-700">Mô tả</label>
             <textarea
               formControlName="MoTa"
-              rows="2"
+              rows="4"
               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             ></textarea>
           </div>
@@ -580,7 +580,7 @@ const categoryOf = (p: Product) => p.LoaiSanPham?.trim() || OTHER;
             <label class="mb-1.5 block text-sm font-medium text-slate-700">Thành phần</label>
             <textarea
               formControlName="ThanhPhan"
-              rows="2"
+              rows="4"
               class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             ></textarea>
           </div>

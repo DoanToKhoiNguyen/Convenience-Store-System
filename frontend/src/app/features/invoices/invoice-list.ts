@@ -277,13 +277,33 @@ type Severity = 'success' | 'warn' | 'danger' | 'secondary';
         </div>
 
         @if (inv.trang_thai_text === 'da_thanh_toan') {
-          <div class="mt-3 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            <i class="pi pi-check-circle mt-0.5 text-emerald-500"></i>
-            <span>
-              Thanh toán lúc {{ (inv.NgayThanhToan ?? inv.NgayLap) | date: 'dd/MM/yyyy HH:mm' }}
-              · {{ inv.TenGiaoDich ?? '—' }}
-              @if (inv.MaGiaoDich) { · Mã giao dịch: {{ inv.MaGiaoDich }} }
-            </span>
+          <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+            <div class="flex items-start gap-2.5">
+              <i class="pi pi-check-circle mt-0.5 text-emerald-500"></i>
+              <span>Thanh toán lúc {{ (inv.NgayThanhToan ?? inv.NgayLap) | date: 'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+            <div class="mt-2.5 space-y-1.5 border-t border-emerald-200/70 pt-2.5">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-emerald-700">Phương thức thanh toán</span>
+                <span class="font-medium">{{ inv.TenGiaoDich ?? '—' }}</span>
+              </div>
+              @if (inv.MaGiaoDich) {
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-emerald-700">Mã giao dịch</span>
+                  <span class="break-all text-right font-medium">{{ inv.MaGiaoDich }}</span>
+                </div>
+              }
+              @if (givenAmount(inv) !== null) {
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-emerald-700">Khách đưa</span>
+                  <span class="font-medium tabular-nums">{{ givenAmount(inv) | number: '1.0-0' }} ₫</span>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-emerald-700">Tiền thừa</span>
+                  <span class="font-medium tabular-nums">{{ changeAmount(inv) | number: '1.0-0' }} ₫</span>
+                </div>
+              }
+            </div>
           </div>
         }
         @if (inv.trang_thai_text === 'da_huy') {
@@ -470,14 +490,14 @@ export class InvoiceList {
   private sales = inject(SalesService);
 
   readonly tabs = [
-    { key: 'cho_thanh_toan', label: 'Chờ thanh toán' },
     { key: 'da_thanh_toan', label: 'Đã thanh toán' },
+    { key: 'cho_thanh_toan', label: 'Chờ thanh toán' },
     { key: 'da_huy', label: 'Đã hủy' },
   ];
   readonly methods = ['Tiền mặt', 'Chuyển khoản'];
   readonly bank = environment.bank;
 
-  readonly tab = signal('cho_thanh_toan');
+  readonly tab = signal('da_thanh_toan');
   readonly page = signal(1);
   readonly lastPage = signal(1);
   readonly total = signal(0);
@@ -533,6 +553,14 @@ export class InvoiceList {
   }
   amount(inv: InvoiceItem): number {
     return Number(inv.TongTien);
+  }
+
+  givenAmount(inv: InvoiceItem): number | null {
+    return inv.SoTienKhachDua == null ? null : Number(inv.SoTienKhachDua);
+  }
+
+  changeAmount(inv: InvoiceItem): number {
+    return Math.max(0, (this.givenAmount(inv) ?? 0) - Number(inv.TongTien));
   }
 
   status(inv: InvoiceItem): { label: string; severity: Severity } {
@@ -621,10 +649,11 @@ export class InvoiceList {
     if (!inv) return;
 
     const tx = this.method() === 'Chuyển khoản' ? this.txCode().trim() || null : null;
+    const given = this.method() === 'Tiền mặt' ? this.given() : null;
     this.busy.set(true);
     this.error.set(null);
 
-    this.sales.pay(inv.MaHoaDon, this.method(), tx).subscribe({
+    this.sales.pay(inv.MaHoaDon, this.method(), tx, given).subscribe({
       next: () => {
         this.busy.set(false);
         this.paying.set(null);

@@ -52,6 +52,6 @@ class PhieuNhap extends Model
         return $this->belongsTo(NhaCungCap::class, 'MaNhaCungCap', 'MaNhaCungCap');
     }
     public function chiTietPhieuNhap(){
-        return $this->hasMany(chiTietPhieuNhap::class, 'MaPhieuNhap', 'MaPhieuNhap');
+        return $this->hasMany(ChiTietPhieuNhap::class, 'MaPhieuNhap', 'MaPhieuNhap');
     }
 }

@@ -36,6 +36,8 @@ Route::middleware(['auth:sanctum' , 'active'])->group(function () {
     Route::middleware(['role:1,2'])->group(function () {
         Route::get('/nhan-vien', [NhanVienController::class, 'index']);      // Xem danh sách nhân viên
         Route::get('/nhan-vien/{id}', [NhanVienController::class, 'show']); // Xem chi tiết 1 nhân viên
+        Route::post('/nhan-vien', [NhanVienController::class, 'store']);    // Thêm nhân viên
+        Route::put('/nhan-vien/{id}', [NhanVienController::class, 'update']); // Sửa nhân viên
         Route::post('/phieu-nhap/{id}/duyet', [PhieuNhapController::class, 'duyetPhieuNhap']);
         Route::post('/phieu-nhap/{id}/huy', [PhieuNhapController::class, 'huyPhieuNhap']);
         Route::post('/san-pham', [SanPhamController::class, 'store']);
@@ -67,8 +69,6 @@ Route::middleware(['auth:sanctum' , 'active'])->group(function () {
     });
 
     Route::middleware(['role:1'])->group(function () {
-        Route::post('/nhan-vien', [NhanVienController::class, 'store']);  
-        Route::put('/nhan-vien/{id}', [NhanVienController::class, 'update']);     
         Route::delete('/nhan-vien/{id}', [NhanVienController::class, 'destroy']); 
         Route::post('/nhan-vien/{id}/dat-lai-mat-khau', [NhanVienController::class, 'datLaiMatKhau']);
         Route::get('/bao-cao/nhap-hang', [BaoCaoController::class, 'nhapHang']);

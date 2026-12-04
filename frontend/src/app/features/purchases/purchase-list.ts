@@ -939,6 +939,8 @@ export class PurchaseList {
       error: (e) => {
         this.busy.set(false);
         this.fail(e, 'Thao tác thất bại.');
+        // Phiếu có thể vừa bị người khác đổi trạng thái — tải lại để thấy trạng thái thật
+        this.load();
       },
     });
   }

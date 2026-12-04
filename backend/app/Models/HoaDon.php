@@ -9,7 +9,7 @@ class HoaDon extends Model
     protected $table = 'hoa_don';
     protected $primaryKey = 'MaHoaDon';
     protected $fillable = ['NgayLap', 'TongTien', 'MaGiaoDich', 'TenGiaoDich', 
-    'TrangThaiHoaDon', 'TienGiamGia', 'MaTaiKhoan', 'MaKhuyenMai',
+    'TrangThaiHoaDon', 'TienGiamGia', 'SoTienKhachDua', 'MaTaiKhoan', 'MaKhuyenMai',
     'DaGiuHang', 'HanThanhToan', 'DaHuy', 'LyDoHuy', 'NgayThanhToan', 'TongTienHang'];
 
     protected $casts = [

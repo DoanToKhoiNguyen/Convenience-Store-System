@@ -13,6 +13,7 @@ export interface InvoiceItem {
     NgayLap: string;
     TongTien: number | string;
     TienGiamGia?: number | string | null;
+    SoTienKhachDua?: number | string | null;
     MaGiaoDich?: string | null;
     TenGiaoDich?: string | null;
     HanThanhToan?: string | null;

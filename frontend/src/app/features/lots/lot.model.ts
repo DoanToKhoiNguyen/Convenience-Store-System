@@ -16,11 +16,13 @@ export interface LotAlert extends Lot {
     TenSanPham: string;
     LoaiSanPham: string | null;
     CanhBaoHSD: number;
+    HinhAnh: string | null;
 }
 
 export interface RemovedLot {
     MaLoai: number;
     TenSanPham: string;
+    HinhAnh: string | null;
     MaLo: string;
     HanSuDung: string | null;
     SoLuongLoai: number;

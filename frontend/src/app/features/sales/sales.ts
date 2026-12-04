@@ -844,7 +844,7 @@ export class Sales {
     }
 
     const given = this.given();
-    this.sales.checkout(lines, method).subscribe({
+    this.sales.checkout(lines, method, given).subscribe({
       next: (invoice) => this.done(invoice, method, given),
       error: (e) => this.fail(e),
     });

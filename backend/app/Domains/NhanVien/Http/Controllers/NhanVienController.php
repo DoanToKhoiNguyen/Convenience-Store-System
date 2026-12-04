@@ -18,8 +18,14 @@ class NhanVienController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        // Sau này bạn sẽ gọi Model để lấy dữ liệu thực tế từ Database
-        $danhSach = TaiKhoan::all();
+        $query = TaiKhoan::query();
+
+        // Quản lý không thấy tài khoản Chủ doanh nghiệp
+        if ((int) $request->user()->MaVaiTro === 2) {
+            $query->where('MaVaiTro', '!=', '1');
+        }
+
+        $danhSach = $query->get();
 
         return response()->json([
             'message' => 'Lấy danh sách nhân viên thành công!',
@@ -43,6 +49,11 @@ class NhanVienController extends Controller
         ]);
     }
 
+    private function laChu(Request $request): bool
+    {
+        return (int) $request->user()->MaVaiTro === 1;
+    }
+
     public function store(Request $request): JsonResponse
 {
     $validated = $request->validate([
@@ -54,6 +65,10 @@ class NhanVienController extends Controller
         'SoDienThoai' => 'nullable|string|max:20',
         'MaVaiTro'    => 'required|integer|in:1,2,3',
     ]);
+
+    if ((int) $validated['MaVaiTro'] === 1) {
+        return response()->json(['message' => 'Không thể tạo tài khoản Chủ doanh nghiệp — hệ thống chỉ có một Chủ doanh nghiệp.'], 403);
+    }
 
     $nhanVien = TaiKhoan::create([
         ...$validated,
@@ -103,6 +118,16 @@ class NhanVienController extends Controller
         'TrangThai'   => 'sometimes|boolean',
     ]);
 
+    // Quản lý: không được đụng vào tài khoản chủ, không đổi trạng thái khóa
+    if (!$this->laChu($request)) {
+        if ((int) $nhanVien->MaVaiTro === 1) {
+            return response()->json(['message' => 'Chỉ chủ doanh nghiệp được sửa tài khoản của chủ.'], 403);
+        }
+        if (array_key_exists('TrangThai', $validated) && (bool) $validated['TrangThai'] !== (bool) $nhanVien->TrangThai) {
+            return response()->json(['message' => 'Bạn không có quyền khóa hoặc mở khóa tài khoản.'], 403);
+        }
+    }
+
     // Không cho tự khóa hoặc tự đổi vai trò của chính mình
     if ($request->user()->MaTaiKhoan == $nhanVien->MaTaiKhoan) {
         if (array_key_exists('TrangThai', $validated) && !$validated['TrangThai']) {
@@ -111,6 +136,11 @@ class NhanVienController extends Controller
         if (isset($validated['MaVaiTro']) && (int) $validated['MaVaiTro'] !== (int) $nhanVien->MaVaiTro) {
             return response()->json(['message' => 'Bạn không thể tự đổi vai trò của mình.'], 400);
         }
+    }
+
+    // Không ai được gán vai trò Chủ doanh nghiệp cho tài khoản khác
+    if (isset($validated['MaVaiTro']) && (int) $validated['MaVaiTro'] === 1 && (int) $nhanVien->MaVaiTro !== 1) {
+        return response()->json(['message' => 'Không thể gán vai trò Chủ doanh nghiệp — hệ thống chỉ có một Chủ doanh nghiệp.'], 403);
     }
 
     $nhanVien->update($validated);

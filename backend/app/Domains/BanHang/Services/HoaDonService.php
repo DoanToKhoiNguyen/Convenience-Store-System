@@ -62,6 +62,7 @@ class HoaDonService
             $hoaDon->NgayThanhToan = now();
             $hoaDon->MaGiaoDich = $thongTin['maGiaoDich'] ?? null;
             $hoaDon->TenGiaoDich = $thongTin['tenGiaoDich'] ?? null;
+            $hoaDon->SoTienKhachDua = $thongTin['khachDua'] ?? null;
             #$hoaDon->TienGiamGia = $thongTin['tienGiamGia'] ?? 0;
             $hoaDon->save();
 

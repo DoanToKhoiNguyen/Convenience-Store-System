@@ -21,4 +21,9 @@ class LoHangDaLoai extends Model
     {
         return $this->belongsTo(TaiKhoan::class, 'MaTaiKhoan', 'MaTaiKhoan');
     }
+
+    public function sanPham()
+    {
+        return $this->belongsTo(SanPham::class, 'MaSanPham', 'MaSanPham');
+    }
 }
